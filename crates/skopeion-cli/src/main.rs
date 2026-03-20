@@ -9,6 +9,9 @@ use std::path::PathBuf;
 #[command(name = "skopeion")]
 #[command(about = "Skopeion CLI for problem authoring", long_about = None)]
 struct Cli {
+  /// The problem file (.skp) to open in student mode. Optional.
+  pub file: Option<PathBuf>,
+
   #[command(subcommand)]
   command: Option<Commands>,
 }
@@ -63,7 +66,7 @@ fn main() -> Result<()> {
       ProblemAction::Validate { file, solution } => problem_validate(file, solution),
     },
     None => {
-      skopeion_tui::run_tui()?;
+      skopeion_tui::run_tui(cli.file)?;
       Ok(())
     }
   }
