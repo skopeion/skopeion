@@ -3450,6 +3450,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "clap",
+ "dirs 6.0.0",
  "serde",
  "skopeion-core",
  "skopeion-sandbox",
@@ -3499,8 +3500,11 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "crossterm 0.29.0",
+ "dirs 6.0.0",
  "pulldown-cmark",
  "ratatui",
+ "serde",
+ "toml 1.0.7+spec-1.1.0",
  "tui-textarea",
 ]
 
