@@ -344,7 +344,7 @@ impl<'a> App<'a> {
   }
 
   pub fn add_test(&mut self) {
-    if let Some(problem) = &self.problem {
+    if self.problem.is_some() {
       let mut ta = TextArea::default();
       ta.insert_str("def test_new():\n    assert solution() == ...\n");
       self.student_tests.push(ta);

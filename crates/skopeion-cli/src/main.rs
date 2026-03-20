@@ -23,6 +23,22 @@ enum Commands {
     #[command(subcommand)]
     action: ProblemAction,
   },
+  /// Grade student submissions
+  Grade {
+    /// Submissions directory
+    #[arg(long)]
+    submissions: PathBuf,
+
+    /// The problem .skp file
+    #[arg(long)]
+    problem: PathBuf,
+  },
+  /// Subcommands for the Model Context Protocol (MCP) server
+  Mcp {
+    /// Mode to run the MCP server in (student or teacher)
+    #[arg(long)]
+    mode: String,
+  },
 }
 
 #[derive(Subcommand, Debug)]
@@ -65,6 +81,18 @@ fn main() -> Result<()> {
       ProblemAction::Bundle { dir, out } => problem_bundle(dir, out),
       ProblemAction::Validate { file, solution } => problem_validate(file, solution),
     },
+    Some(Commands::Grade {
+      submissions: _,
+      problem: _,
+    }) => {
+      // Stub for grading
+      println!("Grading workflow stub");
+      Ok(())
+    }
+    Some(Commands::Mcp { mode }) => {
+      let rt = tokio::runtime::Runtime::new()?;
+      rt.block_on(async { skopeion_mcp::run_mcp_server(&mode).await })
+    }
     None => {
       skopeion_tui::run_tui(cli.file)?;
       Ok(())

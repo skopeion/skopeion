@@ -1,14 +1,12 @@
-pub fn add(left: u64, right: u64) -> u64 {
-  left + right
-}
+pub mod student;
+pub mod teacher;
 
-#[cfg(test)]
-mod tests {
-  use super::*;
+use anyhow::Result;
 
-  #[test]
-  fn it_works() {
-    let result = add(2, 2);
-    assert_eq!(result, 4);
+pub async fn run_mcp_server(mode: &str) -> Result<()> {
+  match mode {
+    "student" => student::run_student_mcp().await,
+    "teacher" => teacher::run_teacher_mcp().await,
+    _ => anyhow::bail!("Unknown mode. Use 'student' or 'teacher'."),
   }
 }

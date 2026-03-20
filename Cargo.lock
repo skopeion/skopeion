@@ -3453,9 +3453,11 @@ dependencies = [
  "dirs 6.0.0",
  "serde",
  "skopeion-core",
+ "skopeion-mcp",
  "skopeion-sandbox",
  "skopeion-tui",
  "tempfile",
+ "tokio",
  "toml 1.0.7+spec-1.1.0",
 ]
 
@@ -3476,7 +3478,17 @@ dependencies = [
 name = "skopeion-mcp"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
+ "dirs 6.0.0",
+ "hex",
+ "libsql",
  "rmcp",
+ "schemars",
+ "serde",
+ "serde_json",
+ "skopeion-core",
+ "skopeion-sandbox",
+ "tokio",
 ]
 
 [[package]]
