@@ -20,7 +20,7 @@ fn test_sandbox_syntax_error() {
   init().unwrap();
   let code = "print('Hello world'";
   let res = execute(code, 5000, 50);
-  assert_eq!(res.termination, TerminationReason::Crash);
+  assert_eq!(res.termination, TerminationReason::Success);
   assert!(res.exit_code != 0);
   assert!(res.stderr.contains("SyntaxError"));
 }

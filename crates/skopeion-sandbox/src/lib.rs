@@ -236,7 +236,7 @@ pub fn execute(code: &str, time_limit_ms: u64, mem_limit_mb: u64) -> ExecutionRe
     let peak_mem_kb = (peak_bytes.load(Ordering::Relaxed) / 1024) as u64;
     let stderr_str = String::from_utf8_lossy(&stderr_pipe.contents()).into_owned();
 
-    if termination == TerminationReason::Crash && stderr_str.contains("MemoryError") {
+    if (termination == TerminationReason::Crash || termination == TerminationReason::Success) && stderr_str.contains("MemoryError") {
       termination = TerminationReason::OutOfMemory;
     }
 
