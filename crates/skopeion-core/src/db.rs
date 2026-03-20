@@ -1,4 +1,6 @@
+use crate::types::{Problem, Revision, TestCase};
 use libsql::{Connection, params};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 pub async fn run_migrations(conn: &Connection) -> Result<(), Box<dyn std::error::Error>> {
   conn
@@ -122,3 +124,150 @@ CREATE TABLE llm_queries (
   answer TEXT NOT NULL
 );
 "#;
+
+pub async fn upsert_problem(
+  conn: &Connection,
+  problem: &Problem,
+  skp_hash: &str,
+) -> Result<(), Box<dyn std::error::Error>> {
+  let now = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs() as i64;
+
+  conn
+    .execute(
+      "INSERT OR REPLACE INTO problems (id, title, loaded_at, skp_hash) VALUES (?1, ?2, ?3, ?4)",
+      params![
+        problem.manifest.id.clone(),
+        problem.manifest.title.clone(),
+        now,
+        skp_hash
+      ],
+    )
+    .await?;
+
+  Ok(())
+}
+
+pub async fn get_or_create_session(
+  conn: &Connection,
+  problem_id: &str,
+) -> Result<i64, Box<dyn std::error::Error>> {
+  let mut rows = conn
+    .query(
+      "SELECT id FROM sessions WHERE problem_id = ?1 AND submitted_at IS NULL ORDER BY started_at DESC LIMIT 1",
+      params![problem_id],
+    )
+    .await?;
+
+  if let Some(row) = rows.next().await? {
+    return Ok(row.get::<i64>(0)?);
+  }
+
+  let now = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs() as i64;
+
+  conn
+    .execute(
+      "INSERT INTO sessions (problem_id, started_at) VALUES (?1, ?2)",
+      params![problem_id, now],
+    )
+    .await?;
+
+  Ok(conn.last_insert_rowid())
+}
+
+pub async fn get_student_tests(
+  conn: &Connection,
+  problem_id: &str,
+) -> Result<Vec<TestCase>, Box<dyn std::error::Error>> {
+  let mut rows = conn
+    .query(
+      "SELECT id, problem_id, label, test_code, created_at, active FROM student_tests WHERE problem_id = ?1",
+      params![problem_id],
+    )
+    .await?;
+
+  let mut tests = Vec::new();
+  while let Some(row) = rows.next().await? {
+    tests.push(TestCase {
+      id: row.get::<i64>(0)?,
+      problem_id: row.get::<String>(1)?,
+      label: row.get::<Option<String>>(2)?,
+      test_code: row.get::<String>(3)?,
+      created_at: row.get::<i64>(4)?,
+      active: row.get::<i64>(5)? != 0,
+    });
+  }
+  Ok(tests)
+}
+
+pub async fn save_student_test(
+  conn: &Connection,
+  test: &TestCase,
+) -> Result<i64, Box<dyn std::error::Error>> {
+  if test.id != 0 {
+    conn
+      .execute(
+        "UPDATE student_tests SET label = ?1, test_code = ?2, active = ?3 WHERE id = ?4",
+        params![
+          test.label.clone(),
+          test.test_code.clone(),
+          if test.active { 1 } else { 0 },
+          test.id
+        ],
+      )
+      .await?;
+    Ok(test.id)
+  } else {
+    let now = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs() as i64;
+    conn.execute(
+            "INSERT INTO student_tests (problem_id, label, test_code, created_at, active) VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![test.problem_id.clone(), test.label.clone(), test.test_code.clone(), now, if test.active { 1 } else { 0 }],
+        ).await?;
+    Ok(conn.last_insert_rowid())
+  }
+}
+
+pub async fn add_revision(
+  conn: &Connection,
+  session_id: i64,
+  code: &str,
+  fuel: Option<u64>,
+  mem: Option<u64>,
+  passed: Option<u32>,
+  total: Option<u32>,
+) -> Result<i64, Box<dyn std::error::Error>> {
+  let now = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs() as i64;
+
+  conn.execute(
+        "INSERT INTO revisions (session_id, code, created_at, fuel_used, peak_mem_kb, tests_passed, tests_total) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+        params![session_id, code, now, fuel.map(|f| f as i64), mem.map(|m| m as i64), passed.map(|p| p as i64), total.map(|t| t as i64)],
+    ).await?;
+
+  Ok(conn.last_insert_rowid())
+}
+
+pub async fn get_revisions(
+  conn: &Connection,
+  session_id: i64,
+) -> Result<Vec<Revision>, Box<dyn std::error::Error>> {
+  let mut rows = conn
+    .query(
+      "SELECT id, session_id, code, created_at, fuel_used, peak_mem_kb, tests_passed, tests_total FROM revisions WHERE session_id = ?1 ORDER BY created_at ASC",
+      params![session_id],
+    )
+    .await?;
+
+  let mut revisions = Vec::new();
+  while let Some(row) = rows.next().await? {
+    revisions.push(Revision {
+      id: row.get::<i64>(0)?,
+      session_id: row.get::<i64>(1)?,
+      code: row.get::<String>(2)?,
+      created_at: row.get::<i64>(3)?,
+      fuel_used: row.get::<Option<i64>>(4)?.map(|f| f as u64),
+      peak_mem_kb: row.get::<Option<i64>>(5)?.map(|m| m as u64),
+      tests_passed: row.get::<Option<i64>>(6)?.map(|p| p as u32),
+      tests_total: row.get::<Option<i64>>(7)?.map(|t| t as u32),
+    });
+  }
+  Ok(revisions)
+}
