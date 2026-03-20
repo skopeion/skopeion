@@ -1,0 +1,9 @@
+[workspace]
+members = [
+    "crates/skopeion-core",
+    "crates/skopeion-sandbox",
+    "crates/skopeion-llm",
+    "crates/skopeion-tui",
+    "crates/skopeion-cli"
+]
+resolver = "2"
