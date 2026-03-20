@@ -9,6 +9,7 @@ use ratatui::{
   },
 };
 use std::io;
+use std::path::PathBuf;
 
 pub mod app;
 pub mod app_tests;
@@ -18,7 +19,7 @@ pub mod ui;
 use app::App;
 use ui::ui;
 
-pub fn run_tui() -> Result<()> {
+pub fn run_tui(skp_path: Option<PathBuf>) -> Result<()> {
   // setup terminal
   enable_raw_mode()?;
   let mut stdout = io::stdout();
@@ -27,7 +28,7 @@ pub fn run_tui() -> Result<()> {
   let mut terminal = Terminal::new(backend)?;
 
   // create app and run it
-  let app = App::new();
+  let app = App::new(skp_path);
   let res = run_app(&mut terminal, app);
 
   // restore terminal
@@ -62,24 +63,65 @@ fn run_app<B: ratatui::backend::Backend>(terminal: &mut Terminal<B>, mut app: Ap
               return Ok(());
             }
             KeyCode::Char('y') => {
-              if app.show_restore_dialog {
+              if app.hash_mismatch_warning {
+                app.hash_mismatch_warning = false;
+              } else if app.show_restore_dialog {
                 app.restore_selected_revision();
+              } else if app.show_identity_dialog {
+                app.identity_input.input(key);
+              } else if app.show_file_picker {
+                app.file_picker_input.input(key);
               } else if app.active_pane == app::Pane::Editor && app.mode == app::AppMode::Student {
                 app.editor.input(key);
+              } else if app.active_pane == app::Pane::Tests && app.mode == app::AppMode::Student {
+                if let Some(ta) = app.student_tests.get_mut(app.active_test_idx) {
+                  ta.input(key);
+                }
               }
             }
             KeyCode::Char('n') | KeyCode::Esc => {
-              if app.show_restore_dialog {
+              if app.hash_mismatch_warning {
+                if key.code == KeyCode::Char('n') {
+                  app.hash_mismatch_warning = false;
+                  // start fresh mock
+                }
+              } else if app.show_restore_dialog {
                 app.show_restore_dialog = false;
+              } else if app.show_identity_dialog {
+                if key.code == KeyCode::Esc {
+                  app.should_quit = true;
+                } else {
+                  app.identity_input.input(key);
+                }
+              } else if app.show_file_picker {
+                if key.code == KeyCode::Esc {
+                  app.should_quit = true;
+                } else {
+                  app.file_picker_input.input(key);
+                }
               } else if app.active_pane == app::Pane::Editor && app.mode == app::AppMode::Student {
                 app.editor.input(key);
+              } else if app.active_pane == app::Pane::Tests && app.mode == app::AppMode::Student {
+                if let Some(ta) = app.student_tests.get_mut(app.active_test_idx) {
+                  ta.input(key);
+                }
               }
             }
             KeyCode::Char('q') => {
-              if app.show_restore_dialog {
+              if app.hash_mismatch_warning {
+                app.should_quit = true;
+              } else if app.show_restore_dialog {
                 app.show_restore_dialog = false;
+              } else if app.show_identity_dialog {
+                app.identity_input.input(key);
+              } else if app.show_file_picker {
+                app.file_picker_input.input(key);
               } else if app.active_pane == app::Pane::Editor && app.mode == app::AppMode::Student {
                 app.editor.input(key);
+              } else if app.active_pane == app::Pane::Tests && app.mode == app::AppMode::Student {
+                if let Some(ta) = app.student_tests.get_mut(app.active_test_idx) {
+                  ta.input(key);
+                }
               } else {
                 app.should_quit = true;
               }
@@ -91,33 +133,73 @@ fn run_app<B: ratatui::backend::Backend>(terminal: &mut Terminal<B>, mut app: Ap
               app.cycle_focus();
             }
             KeyCode::Enter => {
-              if app.mode == app::AppMode::Student {
+              if app.hash_mismatch_warning {
+                app.hash_mismatch_warning = false;
+              } else if app.show_identity_dialog {
+                app.submit_identity();
+              } else if app.show_file_picker {
+                app.submit_file_picker();
+              } else if app.mode == app::AppMode::Student {
                 if app.show_restore_dialog {
                   app.restore_selected_revision();
-                } else if app.active_pane != app::Pane::Editor {
-                  app.show_restore_dialog = true;
-                } else {
+                } else if app.active_pane == app::Pane::Editor {
                   app.editor.input(key);
+                } else if app.active_pane == app::Pane::Tests {
+                  if let Some(ta) = app.student_tests.get_mut(app.active_test_idx) {
+                    ta.input(key);
+                  }
+                } else {
+                  app.show_restore_dialog = true;
                 }
               }
             }
             KeyCode::Left => {
-              if app.active_pane != app::Pane::Editor {
-                app.previous_revision();
-              } else {
+              if app.hash_mismatch_warning {
+                // ignore
+              } else if app.show_identity_dialog {
+                app.identity_input.input(key);
+              } else if app.show_file_picker {
+                app.file_picker_input.input(key);
+              } else if app.active_pane == app::Pane::Editor {
                 app.editor.input(key);
+              } else if app.active_pane == app::Pane::Tests {
+                if let Some(ta) = app.student_tests.get_mut(app.active_test_idx) {
+                  ta.input(key);
+                }
+              } else {
+                app.previous_revision();
               }
             }
             KeyCode::Right => {
-              if app.active_pane != app::Pane::Editor {
-                app.next_revision();
-              } else {
+              if app.hash_mismatch_warning {
+                // ignore
+              } else if app.show_identity_dialog {
+                app.identity_input.input(key);
+              } else if app.show_file_picker {
+                app.file_picker_input.input(key);
+              } else if app.active_pane == app::Pane::Editor {
                 app.editor.input(key);
+              } else if app.active_pane == app::Pane::Tests {
+                if let Some(ta) = app.student_tests.get_mut(app.active_test_idx) {
+                  ta.input(key);
+                }
+              } else {
+                app.next_revision();
               }
             }
             _ => {
-              if app.active_pane == app::Pane::Editor && app.mode == app::AppMode::Student {
+              if app.hash_mismatch_warning {
+                // ignore
+              } else if app.show_identity_dialog {
+                app.identity_input.input(key);
+              } else if app.show_file_picker {
+                app.file_picker_input.input(key);
+              } else if app.active_pane == app::Pane::Editor && app.mode == app::AppMode::Student {
                 app.editor.input(key);
+              } else if app.active_pane == app::Pane::Tests && app.mode == app::AppMode::Student {
+                if let Some(ta) = app.student_tests.get_mut(app.active_test_idx) {
+                  ta.input(key);
+                }
               }
             }
           }

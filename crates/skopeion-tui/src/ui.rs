@@ -19,11 +19,47 @@ pub fn ui(f: &mut Frame, app: &mut App) {
     AppMode::Teacher => render_teacher_mode(f, app, main_chunks[0]),
   }
 
+  if app.hash_mismatch_warning {
+    render_hash_mismatch_warning_dialog(f, f.area());
+  }
+
   if app.show_restore_dialog {
     render_restore_dialog(f, f.area());
   }
 
+  if app.show_identity_dialog {
+    render_identity_dialog(f, app, f.area());
+  }
+
+  if app.show_file_picker && !app.show_identity_dialog {
+    render_file_picker(f, app, f.area());
+  }
+
   render_status_bar(f, app, main_chunks[1]);
+}
+
+fn render_identity_dialog(f: &mut Frame, app: &mut App, area: Rect) {
+  let block = Block::default()
+    .title(" Enter Student ID ")
+    .borders(Borders::ALL)
+    .style(Style::default().bg(Color::Blue).fg(Color::Yellow));
+  let popup_area = centered_rect(50, 20, area);
+
+  app.identity_input.set_block(block);
+  f.render_widget(Clear, popup_area);
+  f.render_widget(&app.identity_input, popup_area);
+}
+
+fn render_file_picker(f: &mut Frame, app: &mut App, area: Rect) {
+  let block = Block::default()
+    .title(" Enter Problem File Path (.skp) ")
+    .borders(Borders::ALL)
+    .style(Style::default().bg(Color::Magenta).fg(Color::White));
+  let popup_area = centered_rect(60, 20, area);
+
+  app.file_picker_input.set_block(block);
+  f.render_widget(Clear, popup_area);
+  f.render_widget(&app.file_picker_input, popup_area);
 }
 
 fn render_student_mode(f: &mut Frame, app: &mut App, area: Rect) {
@@ -90,13 +126,23 @@ Output: `[5,4,3,2,1]`
   } else {
     Style::default()
   };
-  let tests_pane = Paragraph::new("assert solution([1,2,3]) == [3,2,1]").block(
-    Block::default()
-      .title(" Test Pane ")
-      .borders(Borders::ALL)
-      .border_style(tests_style),
-  );
-  f.render_widget(tests_pane, bottom_chunks[0]);
+  if let Some(ta) = app.student_tests.get_mut(app.active_test_idx) {
+    ta.set_block(
+      Block::default()
+        .title(" Test Pane (Inline Edit) ")
+        .borders(Borders::ALL)
+        .border_style(tests_style),
+    );
+    f.render_widget(&*ta, bottom_chunks[0]);
+  } else {
+    let empty = Paragraph::new("No tests available.").block(
+      Block::default()
+        .title(" Test Pane ")
+        .borders(Borders::ALL)
+        .border_style(tests_style),
+    );
+    f.render_widget(empty, bottom_chunks[0]);
+  }
 
   // Metrics Pane
   let metrics_style = if app.active_pane == Pane::Metrics {
@@ -245,6 +291,15 @@ fn render_status_bar(f: &mut Frame, app: &App, area: Rect) {
   )))
   .style(Style::default().bg(Color::Blue).fg(Color::White));
   f.render_widget(p, area);
+}
+
+fn render_hash_mismatch_warning_dialog(f: &mut Frame, area: Rect) {
+  let dialog_area = centered_rect(60, 20, area);
+  let p = Paragraph::new("WARNING: The problem file (.skp) hash differs from the one in your session.\nDo you want to continue with the current session anyway?\n\nPress 'y' to continue, or 'n' to start fresh.")
+      .block(Block::default().title(" Hash Mismatch ").borders(Borders::ALL).style(Style::default().fg(Color::LightRed)))
+      .style(Style::default().fg(Color::White));
+  f.render_widget(Clear, dialog_area);
+  f.render_widget(p, dialog_area);
 }
 
 fn render_restore_dialog(f: &mut Frame, area: Rect) {
