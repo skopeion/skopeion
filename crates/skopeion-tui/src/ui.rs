@@ -6,7 +6,15 @@ use ratatui::{
   widgets::{Block, Borders, Cell, Clear, Paragraph, Row, Sparkline, Table},
 };
 
-use crate::app::{App, AppMode, Pane};
+use crate::app::{App, AppMode};
+
+#[derive(PartialEq, Clone, Copy, Debug)]
+pub enum Pane {
+  Problem,
+  Editor,
+  Tests,
+  Metrics,
+}
 
 pub fn ui(f: &mut Frame, app: &mut App) {
   let main_chunks = Layout::default()
@@ -89,19 +97,15 @@ fn render_student_mode(f: &mut Frame, app: &mut App, area: Rect) {
   } else {
     Style::default()
   };
-  let markdown_content = "\
-# Reverse a Linked List
-
-Given the head of a singly linked list, reverse the list, and return the reversed list.
-
-*Example 1:*
-Input: `head = [1,2,3,4,5]`
-Output: `[5,4,3,2,1]`
-";
-  let pb_text = crate::markdown::render_markdown(markdown_content);
+  let (pb_title, pb_content) = if let Some(problem) = &app.problem {
+    (format!(" Description: {} ", problem.manifest.title), problem.description.clone())
+  } else {
+    (" Problem Description ".to_string(), "No problem loaded.".to_string())
+  };
+  let pb_text = crate::markdown::render_markdown(&pb_content);
   let problem_pane = Paragraph::new(pb_text).block(
     Block::default()
-      .title(" Problem Description ")
+      .title(pb_title)
       .borders(Borders::ALL)
       .border_style(pb_style),
   );
@@ -150,9 +154,23 @@ Output: `[5,4,3,2,1]`
   } else {
     Style::default()
   };
-  let metrics_pane = Paragraph::new("MCP: Connected\nFuel left: 1000\nMemory: 12MB/128MB").block(
+  let last_rev = app.revisions.last();
+  let metrics_content = if let Some(rev) = last_rev {
+      format!(
+          "Connected: (Student: {})\nFuel Used: {}\nTest Passed: {}/{}\nMemory: {} KB",
+          app.student_id.as_deref().unwrap_or("Unknown"),
+          rev.fuel_used.unwrap_or(0),
+          rev.tests_passed.unwrap_or(0),
+          rev.tests_total.unwrap_or(0),
+          rev.peak_mem_kb.unwrap_or(0)
+      )
+  } else {
+      format!("Connected: (Student: {})\nNo revisions yet.", app.student_id.as_deref().unwrap_or("Unknown"))
+  };
+
+  let metrics_pane = Paragraph::new(metrics_content).block(
     Block::default()
-      .title(" Metrics / LLM ")
+      .title(" Metrics / Session ")
       .borders(Borders::ALL)
       .border_style(metrics_style),
   );
@@ -178,8 +196,8 @@ fn render_timeline(f: &mut Frame, app: &mut App, area: Rect) {
     .constraints([Constraint::Length(1), Constraint::Length(1)])
     .split(inner_area);
 
-  let fuel_data: Vec<u64> = app.revisions.iter().map(|r| r.fuel).collect();
-  let tests_data: Vec<u64> = app.revisions.iter().map(|r| r.tests_passed).collect();
+  let fuel_data: Vec<u64> = app.revisions.iter().map(|r| r.fuel_used.unwrap_or(0)).collect();
+  let tests_data: Vec<u64> = app.revisions.iter().map(|r| r.tests_passed.unwrap_or(0) as u64).collect();
 
   // Fuel layout: left label, right sparkline
   let row1 = Layout::default()
@@ -187,9 +205,10 @@ fn render_timeline(f: &mut Frame, app: &mut App, area: Rect) {
     .constraints([Constraint::Length(6), Constraint::Min(0)])
     .split(rows[0]);
   f.render_widget(Paragraph::new("fuel  "), row1[0]);
+  let max_fuel = fuel_data.iter().max().cloned().unwrap_or(100);
   let fuel_spark = Sparkline::default()
     .data(&fuel_data)
-    .max(100)
+    .max(max_fuel)
     .style(Style::default().fg(Color::LightRed));
   f.render_widget(fuel_spark, row1[1]);
 
@@ -199,9 +218,10 @@ fn render_timeline(f: &mut Frame, app: &mut App, area: Rect) {
     .constraints([Constraint::Length(6), Constraint::Min(0)])
     .split(rows[1]);
   f.render_widget(Paragraph::new("tests "), row2[0]);
+  let max_tests = app.revisions.get(0).and_then(|r| r.tests_total).unwrap_or(1) as u64;
   let test_spark = Sparkline::default()
     .data(&tests_data)
-    .max(5)
+    .max(max_tests)
     .style(Style::default().fg(Color::Green));
   f.render_widget(test_spark, row2[1]);
 
@@ -209,7 +229,10 @@ fn render_timeline(f: &mut Frame, app: &mut App, area: Rect) {
     let rev = &app.revisions[app.selected_revision];
     let tooltip = format!(
       " Rev {} (Fuel: {}, Tests: {}/{}) [Press Enter to Restore]",
-      app.selected_revision, rev.fuel, rev.tests_passed, rev.tests_total
+      app.selected_revision, 
+      rev.fuel_used.unwrap_or(0), 
+      rev.tests_passed.unwrap_or(0), 
+      rev.tests_total.unwrap_or(0)
     );
     let tooltip_area = Rect {
       x: area.x + 20,
