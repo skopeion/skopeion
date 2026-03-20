@@ -22,8 +22,6 @@ const CPYTHON_WASI_SHA256: &str =
 
 static ENGINE: OnceLock<Engine> = OnceLock::new();
 
-/// Initializes the sandbox by downloading and caching the CPython WASI binary.
-/// Validates the downloaded file against a known SHA256 checksum.
 pub fn init() -> Result<(), SandboxError> {
   let cache_dir = match dirs::cache_dir() {
     Some(dir) => dir.join("skopeion").join("python-wasi"),
@@ -139,8 +137,6 @@ struct SandboxState {
   limiter: MemoryLimiter,
 }
 
-/// Composes a test harness by concatenating the student's solution with a test block.
-/// Statically verifies that the solution contains the required entry point function.
 pub fn compose_harness(
   solution: &str,
   test_block: &str,
@@ -152,9 +148,6 @@ pub fn compose_harness(
   Ok(format!("{}\n\n{}", solution, test_block))
 }
 
-/// Executes the given Python code in a secure Wasmtime/WASI sandbox.
-/// Enforces wall-clock timeout (`time_limit_ms`) and memory peak caps (`mem_limit_mb`).
-/// Returns an `ExecutionResult` summarizing the sandbox execution metrics and termination reason.
 pub fn execute(code: &str, time_limit_ms: u64, mem_limit_mb: u64) -> ExecutionResult {
   let engine = get_engine();
   let cache_dir = match dirs::cache_dir() {
