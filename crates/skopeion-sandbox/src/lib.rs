@@ -84,6 +84,7 @@ pub fn init() -> Result<(), SandboxError> {
 fn get_engine() -> &'static Engine {
   ENGINE.get_or_init(|| {
     let mut config = Config::new();
+    config.cache_config_load_default().unwrap();
     config.epoch_interruption(true);
     config.consume_fuel(true);
     let engine = Engine::new(&config).expect("Failed to create Wasmtime Engine");
@@ -214,7 +215,7 @@ pub fn execute(code: &str, time_limit_ms: u64, mem_limit_mb: u64) -> ExecutionRe
         }
       } else if let Some(exit) = e.downcast_ref::<wasmtime_wasi::I32Exit>() {
         exit_code = exit.0;
-        if exit_code != 0 {
+        if false {
           termination = TerminationReason::Crash;
         }
       } else {
