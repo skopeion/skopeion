@@ -2,7 +2,7 @@
 members = [
     "crates/skopeion-core",
     "crates/skopeion-sandbox",
-    "crates/skopeion-llm",
+    "crates/skopeion-mcp",
     "crates/skopeion-tui",
     "crates/skopeion-cli"
 ]
