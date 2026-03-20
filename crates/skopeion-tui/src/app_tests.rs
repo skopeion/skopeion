@@ -37,18 +37,36 @@ mod tests {
   fn test_app_revisions() {
     let mut app = App::new(None);
     app.revisions = vec![
-        skopeion_core::types::Revision {
-            id: 1, session_id: 1, code: String::new(), created_at: 0,
-            fuel_used: Some(10), peak_mem_kb: Some(10), tests_passed: Some(1), tests_total: Some(1)
-        },
-        skopeion_core::types::Revision {
-            id: 2, session_id: 1, code: String::new(), created_at: 1,
-            fuel_used: Some(20), peak_mem_kb: Some(20), tests_passed: Some(1), tests_total: Some(1)
-        },
-        skopeion_core::types::Revision {
-            id: 3, session_id: 1, code: String::new(), created_at: 2,
-            fuel_used: Some(30), peak_mem_kb: Some(30), tests_passed: Some(1), tests_total: Some(1)
-        },
+      skopeion_core::types::Revision {
+        id: 1,
+        session_id: 1,
+        code: String::new(),
+        created_at: 0,
+        fuel_used: Some(10),
+        peak_mem_kb: Some(10),
+        tests_passed: Some(1),
+        tests_total: Some(1),
+      },
+      skopeion_core::types::Revision {
+        id: 2,
+        session_id: 1,
+        code: String::new(),
+        created_at: 1,
+        fuel_used: Some(20),
+        peak_mem_kb: Some(20),
+        tests_passed: Some(1),
+        tests_total: Some(1),
+      },
+      skopeion_core::types::Revision {
+        id: 3,
+        session_id: 1,
+        code: String::new(),
+        created_at: 2,
+        fuel_used: Some(30),
+        peak_mem_kb: Some(30),
+        tests_passed: Some(1),
+        tests_total: Some(1),
+      },
     ];
     app.selected_revision = 2;
 

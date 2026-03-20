@@ -3501,9 +3501,13 @@ dependencies = [
  "anyhow",
  "crossterm 0.29.0",
  "dirs 6.0.0",
+ "libsql",
  "pulldown-cmark",
  "ratatui",
  "serde",
+ "skopeion-core",
+ "skopeion-sandbox",
+ "tokio",
  "toml 1.0.7+spec-1.1.0",
  "tui-textarea",
 ]
