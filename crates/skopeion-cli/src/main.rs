@@ -10,7 +10,7 @@ use std::path::PathBuf;
 #[command(about = "Skopeion CLI for problem authoring", long_about = None)]
 struct Cli {
   #[command(subcommand)]
-  command: Commands,
+  command: Option<Commands>,
 }
 
 #[derive(Subcommand, Debug)]
@@ -57,11 +57,15 @@ enum ProblemAction {
 fn main() -> Result<()> {
   let cli = Cli::parse();
   match cli.command {
-    Commands::Problem { action } => match action {
+    Some(Commands::Problem { action }) => match action {
       ProblemAction::New { id, title } => problem_new(id, title),
       ProblemAction::Bundle { dir, out } => problem_bundle(dir, out),
       ProblemAction::Validate { file, solution } => problem_validate(file, solution),
     },
+    None => {
+      skopeion_tui::run_tui()?;
+      Ok(())
+    }
   }
 }
 
@@ -192,7 +196,7 @@ fn problem_bundle(dir: PathBuf, out: PathBuf) -> Result<()> {
       );
     }
     let remaining_points = total_points - sum_assigned;
-    if remaining_points % (tests_needing_default_weight.len() as u32) != 0 {
+    if !remaining_points.is_multiple_of(tests_needing_default_weight.len() as u32) {
       anyhow::bail!(
         "Remaining points ({}) cannot be equally distributed among the {} tests needing default weight",
         remaining_points,
