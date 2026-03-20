@@ -4,3 +4,8 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+anyhow = "1.0.102"
+crossterm = "0.29.0"
+pulldown-cmark = "0.13.1"
+ratatui = "0.29.0"
+tui-textarea = "0.7.0"
