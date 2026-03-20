@@ -1,1 +1,8 @@
+# Skopeion project documentation and tooling — not part of source history
+*.md
+
+# Build artifacts
 /target
+
+# Local databases and config
+*.db
