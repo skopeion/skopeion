@@ -65,6 +65,7 @@ pub struct GetRevisionCodeReq {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct RunCodeReq {
+  pub problem_id: String,
   pub code: String,
   pub test_blocks: Vec<String>,
 }
@@ -167,13 +168,24 @@ impl StudentMcpServer {
   async fn run_code(&self, #[tool(aggr)] req: RunCodeReq) -> String {
     skopeion_sandbox::init().unwrap_or_default();
     let mut res_arr = Vec::new();
-    // Since we don't have problem_id, we will guess based on default limits, or real problem if available
-    let time_limit_ms = 5000;
-    let mem_limit_mb = 128;
-    let entry_point = "solution";
+
+    let prob = match find_skp_by_id(&req.problem_id) {
+      Ok(p) => p,
+      Err(e) => {
+        return format!(
+          "[{{\"passed\": false, \"error_msg\": \"Problem not found: {}\", \"fuel_used\": 0, \"peak_mem_kb\": 0}}]",
+          e
+        );
+      }
+    };
+
+    let time_limit_ms = prob.manifest.time_limit_ms;
+    let mem_limit_mb = prob.manifest.memory_limit_mb;
+    let entry_point = &prob.manifest.entry_point;
+    let language = &prob.manifest.language;
 
     for block in req.test_blocks {
-      let composed = match compose_harness(&req.code, &block, entry_point) {
+      let composed = match compose_harness(&req.code, &block, entry_point, language) {
         Ok(c) => c,
         Err(e) => {
           res_arr.push(serde_json::json!({
@@ -185,7 +197,7 @@ impl StudentMcpServer {
           continue;
         }
       };
-      let er = execute(&composed, time_limit_ms, mem_limit_mb);
+      let er = execute(&composed, time_limit_ms, mem_limit_mb, language);
       let passed = er.exit_code == 0;
       res_arr.push(serde_json::json!({
           "passed": passed,

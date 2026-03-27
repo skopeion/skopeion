@@ -267,13 +267,19 @@ fn problem_validate(file: PathBuf, solution_path: PathBuf) -> Result<()> {
   let mut all_passed = true;
 
   for test in &problem.tests {
-    let code = compose_harness(&ref_code, &test.code, &problem.manifest.entry_point)
-      .context("Failed to compose harness")?;
+    let code = compose_harness(
+      &ref_code,
+      &test.code,
+      &problem.manifest.entry_point,
+      &problem.manifest.language,
+    )
+    .context("Failed to compose harness")?;
 
     let result = execute(
       &code,
       problem.manifest.time_limit_ms,
       problem.manifest.memory_limit_mb,
+      &problem.manifest.language,
     );
 
     print!("Test {}: ", test.id);
@@ -299,6 +305,10 @@ fn problem_validate(file: PathBuf, solution_path: PathBuf) -> Result<()> {
       }
       TerminationReason::Crash => {
         println!("CRASH");
+        all_passed = false;
+      }
+      TerminationReason::CompilationFailed => {
+        println!("COMPILATION_FAILED");
         all_passed = false;
       }
     }
