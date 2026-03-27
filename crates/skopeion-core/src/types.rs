@@ -75,6 +75,7 @@ pub enum TerminationReason {
   Timeout,
   OutOfMemory,
   Crash,
+  CompilationFailed,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
