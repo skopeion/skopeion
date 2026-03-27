@@ -169,6 +169,9 @@ impl TeacherMcpServer {
       Ok(c) => c,
       Err(e) => return format!("{{\"error\": \"{}\"}}", e),
     };
+    if let Err(e) = conn.execute("PRAGMA query_only = ON;", ()).await {
+      return format!("{{\"error\": \"Failed to set PRAGMA query_only: {}\"}}", e);
+    }
     let mut rows = match conn.query(&req.sql, ()).await {
       Ok(r) => r,
       Err(e) => return format!("{{\"error\": \"{}\"}}", e),
