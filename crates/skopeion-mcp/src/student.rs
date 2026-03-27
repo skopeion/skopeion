@@ -199,14 +199,16 @@ impl StudentMcpServer {
       };
       let lang_clone = language.clone();
       let er = tokio::task::spawn_blocking(move || {
-          execute(&composed, time_limit_ms, mem_limit_mb, &lang_clone)
-      }).await.unwrap_or_else(|e| skopeion_core::types::ExecutionResult {
-          exit_code: 1,
-          stdout: String::new(),
-          stderr: format!("Sandbox thread panicked: {}", e),
-          fuel_used: 0,
-          peak_mem_kb: 0,
-          termination: skopeion_core::types::TerminationReason::Crash,
+        execute(&composed, time_limit_ms, mem_limit_mb, &lang_clone)
+      })
+      .await
+      .unwrap_or_else(|e| skopeion_core::types::ExecutionResult {
+        exit_code: 1,
+        stdout: String::new(),
+        stderr: format!("Sandbox thread panicked: {}", e),
+        fuel_used: 0,
+        peak_mem_kb: 0,
+        termination: skopeion_core::types::TerminationReason::Crash,
       });
       let passed = er.exit_code == 0;
       res_arr.push(serde_json::json!({

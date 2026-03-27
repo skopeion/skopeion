@@ -315,7 +315,7 @@ impl<'a> App<'a> {
         .student
         .as_ref()
         .and_then(|s| s.submissions_dir.clone())
-        .unwrap_or_else(|| dirs::home_dir().unwrap().join("skopeion-submissions"));
+        .unwrap_or_else(|| dirs::home_dir().unwrap_or_else(|| std::path::PathBuf::from("/tmp")).join("skopeion-submissions"));
 
       fs::create_dir_all(&submissions_dir)?;
       let filename = format!(
