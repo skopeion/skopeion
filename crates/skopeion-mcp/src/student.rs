@@ -166,7 +166,7 @@ impl StudentMcpServer {
 
   #[tool(description = "Run code inside WASI sandbox using problem limits")]
   async fn run_code(&self, #[tool(aggr)] req: RunCodeReq) -> String {
-    skopeion_sandbox::init().unwrap_or_default();
+    let _ = tokio::task::spawn_blocking(|| skopeion_sandbox::init()).await;
     let mut res_arr = Vec::new();
 
     let prob = match find_skp_by_id(&req.problem_id) {
@@ -197,7 +197,17 @@ impl StudentMcpServer {
           continue;
         }
       };
-      let er = execute(&composed, time_limit_ms, mem_limit_mb, language);
+      let lang_clone = language.clone();
+      let er = tokio::task::spawn_blocking(move || {
+          execute(&composed, time_limit_ms, mem_limit_mb, &lang_clone)
+      }).await.unwrap_or_else(|e| skopeion_core::types::ExecutionResult {
+          exit_code: 1,
+          stdout: String::new(),
+          stderr: format!("Sandbox thread panicked: {}", e),
+          fuel_used: 0,
+          peak_mem_kb: 0,
+          termination: skopeion_core::types::TerminationReason::Crash,
+      });
       let passed = er.exit_code == 0;
       res_arr.push(serde_json::json!({
           "passed": passed,
