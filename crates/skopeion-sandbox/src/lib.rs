@@ -210,7 +210,7 @@ fn get_zig_bin() -> Option<PathBuf> {
 fn get_engine() -> &'static Engine {
   ENGINE.get_or_init(|| {
     let mut config = Config::new();
-    config.cache_config_load_default().unwrap();
+    let _ = config.cache_config_load_default();
     config.epoch_interruption(true);
     config.consume_fuel(true);
     let engine = Engine::new(&config).expect("Failed to create Wasmtime Engine");
