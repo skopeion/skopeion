@@ -98,9 +98,15 @@ fn render_student_mode(f: &mut Frame, app: &mut App, area: Rect) {
     Style::default()
   };
   let (pb_title, pb_content) = if let Some(problem) = &app.problem {
-    (format!(" Description: {} ", problem.manifest.title), problem.description.clone())
+    (
+      format!(" Description: {} ", problem.manifest.title),
+      problem.description.clone(),
+    )
   } else {
-    (" Problem Description ".to_string(), "No problem loaded.".to_string())
+    (
+      " Problem Description ".to_string(),
+      "No problem loaded.".to_string(),
+    )
   };
   let pb_text = crate::markdown::render_markdown(&pb_content);
   let problem_pane = Paragraph::new(pb_text).block(
@@ -130,6 +136,27 @@ fn render_student_mode(f: &mut Frame, app: &mut App, area: Rect) {
   } else {
     Style::default()
   };
+
+  let test_area = if app.last_run_error.is_some() {
+    let split = Layout::default()
+      .direction(Direction::Vertical)
+      .constraints([Constraint::Percentage(70), Constraint::Percentage(30)])
+      .split(bottom_chunks[0]);
+    let err_txt = app.last_run_error.as_ref().unwrap().clone();
+    let err_widget = Paragraph::new(err_txt)
+      .style(Style::default().fg(Color::Red))
+      .block(
+        Block::default()
+          .title(" Execution Error ")
+          .borders(Borders::ALL)
+          .border_style(Style::default().fg(Color::Red)),
+      );
+    f.render_widget(err_widget, split[1]);
+    split[0]
+  } else {
+    bottom_chunks[0]
+  };
+
   if let Some(ta) = app.student_tests.get_mut(app.active_test_idx) {
     ta.set_block(
       Block::default()
@@ -137,7 +164,7 @@ fn render_student_mode(f: &mut Frame, app: &mut App, area: Rect) {
         .borders(Borders::ALL)
         .border_style(tests_style),
     );
-    f.render_widget(&*ta, bottom_chunks[0]);
+    f.render_widget(&*ta, test_area);
   } else {
     let empty = Paragraph::new("No tests available.").block(
       Block::default()
@@ -145,7 +172,7 @@ fn render_student_mode(f: &mut Frame, app: &mut App, area: Rect) {
         .borders(Borders::ALL)
         .border_style(tests_style),
     );
-    f.render_widget(empty, bottom_chunks[0]);
+    f.render_widget(empty, test_area);
   }
 
   // Metrics Pane
@@ -156,16 +183,19 @@ fn render_student_mode(f: &mut Frame, app: &mut App, area: Rect) {
   };
   let last_rev = app.revisions.last();
   let metrics_content = if let Some(rev) = last_rev {
-      format!(
-          "Connected: (Student: {})\nFuel Used: {}\nTest Passed: {}/{}\nMemory: {} KB",
-          app.student_id.as_deref().unwrap_or("Unknown"),
-          rev.fuel_used.unwrap_or(0),
-          rev.tests_passed.unwrap_or(0),
-          rev.tests_total.unwrap_or(0),
-          rev.peak_mem_kb.unwrap_or(0)
-      )
+    format!(
+      "Connected: (Student: {})\nFuel Used: {}\nTest Passed: {}/{}\nMemory: {} KB",
+      app.student_id.as_deref().unwrap_or("Unknown"),
+      rev.fuel_used.unwrap_or(0),
+      rev.tests_passed.unwrap_or(0),
+      rev.tests_total.unwrap_or(0),
+      rev.peak_mem_kb.unwrap_or(0)
+    )
   } else {
-      format!("Connected: (Student: {})\nNo revisions yet.", app.student_id.as_deref().unwrap_or("Unknown"))
+    format!(
+      "Connected: (Student: {})\nNo revisions yet.",
+      app.student_id.as_deref().unwrap_or("Unknown")
+    )
   };
 
   let metrics_pane = Paragraph::new(metrics_content).block(
@@ -196,8 +226,16 @@ fn render_timeline(f: &mut Frame, app: &mut App, area: Rect) {
     .constraints([Constraint::Length(1), Constraint::Length(1)])
     .split(inner_area);
 
-  let fuel_data: Vec<u64> = app.revisions.iter().map(|r| r.fuel_used.unwrap_or(0)).collect();
-  let tests_data: Vec<u64> = app.revisions.iter().map(|r| r.tests_passed.unwrap_or(0) as u64).collect();
+  let fuel_data: Vec<u64> = app
+    .revisions
+    .iter()
+    .map(|r| r.fuel_used.unwrap_or(0))
+    .collect();
+  let tests_data: Vec<u64> = app
+    .revisions
+    .iter()
+    .map(|r| r.tests_passed.unwrap_or(0) as u64)
+    .collect();
 
   // Fuel layout: left label, right sparkline
   let row1 = Layout::default()
@@ -218,7 +256,11 @@ fn render_timeline(f: &mut Frame, app: &mut App, area: Rect) {
     .constraints([Constraint::Length(6), Constraint::Min(0)])
     .split(rows[1]);
   f.render_widget(Paragraph::new("tests "), row2[0]);
-  let max_tests = app.revisions.get(0).and_then(|r| r.tests_total).unwrap_or(1) as u64;
+  let max_tests = app
+    .revisions
+    .get(0)
+    .and_then(|r| r.tests_total)
+    .unwrap_or(1) as u64;
   let test_spark = Sparkline::default()
     .data(&tests_data)
     .max(max_tests)
@@ -229,9 +271,9 @@ fn render_timeline(f: &mut Frame, app: &mut App, area: Rect) {
     let rev = &app.revisions[app.selected_revision];
     let tooltip = format!(
       " Rev {} (Fuel: {}, Tests: {}/{}) [Press Enter to Restore]",
-      app.selected_revision, 
-      rev.fuel_used.unwrap_or(0), 
-      rev.tests_passed.unwrap_or(0), 
+      app.selected_revision,
+      rev.fuel_used.unwrap_or(0),
+      rev.tests_passed.unwrap_or(0),
       rev.tests_total.unwrap_or(0)
     );
     let tooltip_area = Rect {

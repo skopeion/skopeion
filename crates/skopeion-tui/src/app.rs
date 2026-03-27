@@ -80,12 +80,9 @@ pub struct App<'a> {
   pub student_tests: Vec<TextArea<'a>>,
   pub test_cases: Vec<TestCase>,
   pub active_test_idx: usize,
-}
 
-impl<'a> Default for App<'a> {
-  fn default() -> Self {
-    Self::new(None)
-  }
+  // M7 features
+  pub last_run_error: Option<String>,
 }
 
 impl<'a> App<'a> {
@@ -108,6 +105,7 @@ impl<'a> App<'a> {
       student_tests: Vec::new(),
       test_cases: Vec::new(),
       active_test_idx: 0,
+      last_run_error: None,
       should_quit: false,
       active_pane: Pane::Editor,
       editor,
@@ -233,8 +231,7 @@ impl<'a> App<'a> {
       let mut total_tests = 0;
       let mut total_fuel = 0;
       let mut max_mem = 0;
-
-      // Ensure sandbox initialized
+      self.last_run_error = None;
       skopeion_sandbox::init()?;
 
       for (idx, ta) in self.student_tests.iter().enumerate() {
@@ -246,13 +243,23 @@ impl<'a> App<'a> {
 
         total_tests += 1;
         let entry_point = &problem.manifest.entry_point;
-        let harness = skopeion_sandbox::compose_harness(&code, &test_code, entry_point)?;
+        let language = &problem.manifest.language;
+        let harness = skopeion_sandbox::compose_harness(&code, &test_code, entry_point, language)?;
         let result = skopeion_sandbox::execute(
           &harness,
           problem.manifest.time_limit_ms,
           problem.manifest.memory_limit_mb,
+          language,
         );
-
+        if result.termination == skopeion_core::types::TerminationReason::CompilationFailed {
+          if self.last_run_error.is_none() {
+            self.last_run_error = Some(format!("Compilation Failed:\n{}", result.stderr));
+          }
+        } else if result.termination != skopeion_core::types::TerminationReason::Success {
+          if self.last_run_error.is_none() {
+            self.last_run_error = Some(format!("{:?}:\n{}", result.termination, result.stderr));
+          }
+        }
         if result.termination == skopeion_core::types::TerminationReason::Success
           && result.exit_code == 0
         {
